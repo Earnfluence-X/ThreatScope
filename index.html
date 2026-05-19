@@ -1,0 +1,1723 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ThreatScope — Email & URL Threat Analyzer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ===== CSS VARIABLES / THEMES ===== */
+    :root {
+      --bg-base:       #0a0c10;
+      --bg-surface:    #111318;
+      --bg-card:       #161a22;
+      --bg-input:      #0d1017;
+      --border:        #1f2535;
+      --border-glow:   #00ff9d33;
+      --text-primary:  #e8eaf0;
+      --text-secondary:#8892a4;
+      --text-mono:     #a8f0cb;
+      --accent-safe:   #00ff9d;
+      --accent-risk:   #ff3a3a;
+      --accent-med:    #ffb347;
+      --accent-info:   #4ea8ff;
+      --neon-glow:     0 0 18px #00ff9d55;
+      --risk-glow:     0 0 18px #ff3a3a55;
+      --med-glow:      0 0 18px #ffb34755;
+      --shadow-card:   0 4px 32px rgba(0,0,0,0.55);
+      --radius:        12px;
+      --radius-sm:     8px;
+      --transition:    0.22s cubic-bezier(.4,0,.2,1);
+    }
+    [data-theme="light"] {
+      --bg-base:       #f0f2f7;
+      --bg-surface:    #ffffff;
+      --bg-card:       #ffffff;
+      --bg-input:      #f7f9fc;
+      --border:        #dde3ee;
+      --border-glow:   #2563eb33;
+      --text-primary:  #1a1d2e;
+      --text-secondary:#5a6580;
+      --text-mono:     #0d6e4e;
+      --accent-safe:   #059669;
+      --accent-risk:   #dc2626;
+      --accent-med:    #d97706;
+      --accent-info:   #2563eb;
+      --neon-glow:     0 0 14px #05966933;
+      --risk-glow:     0 0 14px #dc262633;
+      --med-glow:      0 0 14px #d9770633;
+      --shadow-card:   0 4px 24px rgba(0,0,0,0.10);
+    }
+
+    /* ===== RESET & BASE ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      min-height: 100vh;
+      transition: background var(--transition), color var(--transition);
+      line-height: 1.6;
+    }
+    ::selection { background: var(--accent-safe); color: #000; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent-safe); }
+
+    /* ===== LAYOUT ===== */
+    .app-wrapper { max-width: 1240px; margin: 0 auto; padding: 0 20px 60px; }
+
+    /* ===== HEADER ===== */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 22px 0 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 32px;
+      position: sticky; top: 0; z-index: 100;
+      background: var(--bg-base);
+      backdrop-filter: blur(10px);
+    }
+    .logo-group { display: flex; align-items: center; gap: 12px; }
+    .logo-icon {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--accent-safe), var(--accent-info));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; box-shadow: var(--neon-glow);
+      flex-shrink: 0;
+    }
+    .logo-text { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.5px; }
+    .logo-text span { color: var(--accent-safe); }
+    .logo-sub { font-size: 0.72rem; color: var(--text-secondary); font-family: 'JetBrains Mono', monospace; margin-top: 1px; }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+
+    /* ===== THEME TOGGLE ===== */
+    .theme-btn {
+      display: flex; align-items: center; gap: 7px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      color: var(--text-secondary); padding: 7px 14px;
+      border-radius: 20px; cursor: pointer; font-size: 0.78rem; font-family: inherit;
+      transition: all var(--transition);
+    }
+    .theme-btn:hover { border-color: var(--accent-safe); color: var(--accent-safe); box-shadow: var(--neon-glow); }
+
+    /* ===== STATUS BADGE ===== */
+    .status-badge {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 0.72rem; color: var(--accent-safe);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--accent-safe);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+    @keyframes pulse-dot {
+      0%,100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.7); }
+    }
+
+    /* ===== MAIN GRID ===== */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ===== CARDS ===== */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    .card:hover { border-color: var(--border-glow); }
+    .card-title {
+      font-size: 0.8rem; font-weight: 600; letter-spacing: 1.5px;
+      text-transform: uppercase; color: var(--text-secondary);
+      margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+    }
+    .card-title svg { flex-shrink: 0; }
+
+    /* ===== INPUT AREA ===== */
+    .input-col { display: flex; flex-direction: column; gap: 16px; }
+    .input-type-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.72rem; font-family: 'JetBrains Mono', monospace;
+      color: var(--accent-info); background: #4ea8ff18;
+      border: 1px solid #4ea8ff44; border-radius: 20px; padding: 3px 10px;
+      transition: all var(--transition);
+    }
+    .input-type-badge.email { color: var(--accent-med); background: #ffb34718; border-color: #ffb34744; }
+    .input-type-badge.url { color: var(--accent-safe); background: #00ff9d18; border-color: #00ff9d44; }
+    .input-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+
+    textarea#threatInput {
+      width: 100%; min-height: 230px;
+      background: var(--bg-input); border: 1.5px solid var(--border);
+      color: var(--text-primary); border-radius: var(--radius-sm);
+      padding: 14px 16px; font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem; line-height: 1.7; resize: vertical;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      outline: none;
+    }
+    textarea#threatInput::placeholder { color: var(--text-secondary); opacity: 0.7; }
+    textarea#threatInput:focus {
+      border-color: var(--accent-safe);
+      box-shadow: 0 0 0 3px var(--border-glow), var(--neon-glow);
+    }
+
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .btn-primary {
+      flex: 1; min-width: 120px;
+      background: linear-gradient(135deg, #00cc7a, #00ff9d);
+      color: #000; border: none; border-radius: var(--radius-sm);
+      padding: 12px 20px; font-weight: 700; font-size: 0.9rem;
+      cursor: pointer; font-family: inherit;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: all var(--transition); position: relative; overflow: hidden;
+    }
+    .btn-primary::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, #00ff9d, #00cc7a);
+      opacity: 0; transition: opacity var(--transition);
+    }
+    .btn-primary:hover::before { opacity: 1; }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 24px #00ff9d55; }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-primary span { position: relative; z-index: 1; }
+
+    .btn-secondary {
+      background: var(--bg-input); border: 1px solid var(--border);
+      color: var(--text-secondary); border-radius: var(--radius-sm);
+      padding: 12px 16px; font-size: 0.82rem; cursor: pointer; font-family: inherit;
+      display: flex; align-items: center; gap: 6px;
+      transition: all var(--transition);
+    }
+    .btn-secondary:hover { border-color: var(--accent-info); color: var(--accent-info); }
+
+    /* ===== SCANNER ANIMATION ===== */
+    .scan-pulse {
+      animation: scan-anim 0.8s ease-in-out infinite alternate;
+    }
+    @keyframes scan-anim {
+      from { box-shadow: 0 0 8px #00ff9d44; }
+      to   { box-shadow: 0 0 28px #00ff9daa, 0 0 60px #00ff9d33; }
+    }
+    .spinner {
+      width: 16px; height: 16px; border: 2px solid #00000033;
+      border-top-color: #000; border-radius: 50%;
+      animation: spin 0.7s linear infinite; display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===== QUICK SAMPLES ===== */
+    .samples-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sample-chip {
+      font-size: 0.7rem; font-family: 'JetBrains Mono', monospace;
+      background: var(--bg-input); border: 1px solid var(--border);
+      color: var(--text-secondary); padding: 4px 10px; border-radius: 20px;
+      cursor: pointer; transition: all var(--transition);
+    }
+    .sample-chip:hover { border-color: var(--accent-info); color: var(--accent-info); }
+    .sample-chip.danger:hover { border-color: var(--accent-risk); color: var(--accent-risk); }
+
+    /* ===== SHORTCUT HINT ===== */
+    .shortcut-hint {
+      font-size: 0.68rem; color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+      text-align: right;
+    }
+    .shortcut-hint kbd {
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: 4px; padding: 1px 5px; font-family: inherit;
+    }
+
+    /* ===== RESULTS COLUMN ===== */
+    .results-col { display: flex; flex-direction: column; gap: 20px; }
+
+    /* ===== EMPTY STATE ===== */
+    .empty-state {
+      text-align: center; padding: 48px 20px;
+      color: var(--text-secondary);
+    }
+    .empty-state .empty-icon {
+      font-size: 3rem; margin-bottom: 12px; opacity: 0.5;
+      animation: float-icon 3s ease-in-out infinite;
+    }
+    @keyframes float-icon {
+      0%,100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+    .empty-state p { font-size: 0.85rem; max-width: 260px; margin: 0 auto; }
+
+    /* ===== SCORE RING ===== */
+    .score-card {
+      display: flex; align-items: center; gap: 24px;
+      flex-wrap: wrap;
+    }
+    .score-ring-wrap { flex-shrink: 0; position: relative; }
+    .score-ring-wrap svg { transform: rotate(-90deg); }
+    .ring-track { fill: none; stroke: var(--border); stroke-width: 8; }
+    .ring-fill {
+      fill: none; stroke-width: 8;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s cubic-bezier(.4,0,.2,1), stroke 0.5s ease;
+    }
+    .score-label {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center; pointer-events: none;
+    }
+    .score-num {
+      font-size: 1.9rem; font-weight: 800;
+      font-family: 'JetBrains Mono', monospace;
+      line-height: 1;
+    }
+    .score-max { font-size: 0.65rem; color: var(--text-secondary); }
+    .score-meta { flex: 1; min-width: 140px; }
+    .score-verdict {
+      font-size: 1.1rem; font-weight: 700; margin-bottom: 4px;
+    }
+    .score-desc { font-size: 0.8rem; color: var(--text-secondary); }
+    .urls-found-badge {
+      margin-top: 10px;
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.72rem; color: var(--text-secondary);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* ===== URL RESULT ITEMS ===== */
+    .url-results-list { display: flex; flex-direction: column; gap: 14px; }
+    .url-result-item {
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 16px;
+      transition: border-color var(--transition), box-shadow var(--transition);
+      cursor: default;
+    }
+    .url-result-item:hover { border-color: var(--border-glow); }
+    .url-result-item.risk-high { border-left: 3px solid var(--accent-risk); }
+    .url-result-item.risk-med  { border-left: 3px solid var(--accent-med); }
+    .url-result-item.risk-low  { border-left: 3px solid var(--accent-safe); }
+
+    .url-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .url-text {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem; color: var(--text-mono);
+      word-break: break-all; flex: 1;
+    }
+    .mini-score {
+      font-family: 'JetBrains Mono', monospace; font-weight: 700;
+      font-size: 0.85rem; flex-shrink: 0; padding: 2px 8px;
+      border-radius: 6px;
+    }
+    .mini-score.high { color: var(--accent-risk); background: #ff3a3a18; border: 1px solid #ff3a3a44; }
+    .mini-score.med  { color: var(--accent-med);  background: #ffb34718; border: 1px solid #ffb34744; }
+    .mini-score.low  { color: var(--accent-safe); background: #00ff9d18; border: 1px solid #00ff9d44; }
+
+    .warnings-list { list-style: none; display: flex; flex-direction: column; gap: 5px; }
+    .warning-item {
+      display: flex; align-items: flex-start; gap: 7px;
+      font-size: 0.76rem; color: var(--text-secondary);
+      background: var(--bg-card); border-radius: 5px;
+      padding: 6px 10px;
+      position: relative;
+    }
+    .warning-item .w-icon { font-size: 0.85rem; flex-shrink: 0; margin-top: 1px; }
+    .warning-item .w-text { flex: 1; }
+    .warning-item .tooltip-wrap { position: relative; flex-shrink: 0; }
+    .tooltip-btn {
+      width: 16px; height: 16px; border-radius: 50%;
+      background: var(--border); color: var(--text-secondary);
+      font-size: 0.6rem; font-weight: 700; border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all var(--transition);
+    }
+    .tooltip-btn:hover { background: var(--accent-info); color: #fff; }
+    .tooltip-box {
+      position: absolute; right: 0; bottom: calc(100% + 6px);
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 8px 12px;
+      width: 220px; font-size: 0.7rem; color: var(--text-primary);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      z-index: 50; opacity: 0; pointer-events: none;
+      transform: translateY(4px);
+      transition: all 0.15s ease;
+    }
+    .tooltip-wrap:hover .tooltip-box,
+    .tooltip-wrap:focus-within .tooltip-box {
+      opacity: 1; pointer-events: auto; transform: translateY(0);
+    }
+
+    /* ===== ACTION BUTTONS ROW ===== */
+    .action-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-action {
+      flex: 1; min-width: 110px;
+      background: var(--bg-input); border: 1px solid var(--border);
+      color: var(--text-secondary); border-radius: var(--radius-sm);
+      padding: 9px 12px; font-size: 0.78rem; cursor: pointer; font-family: inherit;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      transition: all var(--transition);
+    }
+    .btn-action:hover { border-color: var(--accent-safe); color: var(--accent-safe); box-shadow: var(--neon-glow); }
+    .btn-action.copy:hover { border-color: var(--accent-info); color: var(--accent-info); box-shadow: none; }
+    .btn-action.csv:hover  { border-color: var(--accent-med); color: var(--accent-med); box-shadow: none; }
+    .btn-action:active { transform: scale(0.97); }
+    .btn-action .copied-text { display: none; }
+    .btn-action.copied .copied-text { display: inline; }
+    .btn-action.copied .default-text { display: none; }
+
+    /* ===== HEADER ANALYSIS (email parsing) ===== */
+    .header-analysis {
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 14px;
+    }
+    .header-row {
+      display: flex; gap: 8px; font-size: 0.75rem;
+      margin-bottom: 6px; flex-wrap: wrap;
+    }
+    .header-label { color: var(--text-secondary); font-family: 'JetBrains Mono', monospace; min-width: 70px; }
+    .header-value { color: var(--text-primary); font-family: 'JetBrains Mono', monospace; word-break: break-all; }
+    .mismatch-flag {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 0.72rem; color: var(--accent-risk);
+      background: #ff3a3a14; border: 1px solid #ff3a3a44;
+      border-radius: 20px; padding: 2px 8px; margin-top: 6px;
+    }
+
+    /* ===== HISTORY SECTION ===== */
+    .history-section { margin-top: 32px; }
+    .history-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+    .history-item {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 14px;
+      cursor: pointer; transition: all var(--transition);
+      position: relative; overflow: hidden;
+    }
+    .history-item::before {
+      content: ''; position: absolute; inset: 0 auto 0 0;
+      width: 3px;
+    }
+    .history-item.h-high::before { background: var(--accent-risk); }
+    .history-item.h-med::before  { background: var(--accent-med); }
+    .history-item.h-low::before  { background: var(--accent-safe); }
+    .history-item:hover { border-color: var(--accent-info); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+    .h-preview {
+      font-size: 0.72rem; font-family: 'JetBrains Mono', monospace;
+      color: var(--text-mono); white-space: nowrap; overflow: hidden;
+      text-overflow: ellipsis; margin-bottom: 8px;
+    }
+    .h-meta { display: flex; justify-content: space-between; align-items: center; }
+    .h-score { font-size: 0.8rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+    .h-score.high { color: var(--accent-risk); }
+    .h-score.med  { color: var(--accent-med); }
+    .h-score.low  { color: var(--accent-safe); }
+    .h-time { font-size: 0.65rem; color: var(--text-secondary); }
+    .history-empty { font-size: 0.8rem; color: var(--text-secondary); text-align: center; padding: 24px; }
+
+    /* ===== CLEAR HISTORY ===== */
+    .section-header { display: flex; align-items: center; justify-content: space-between; }
+    .btn-clear { font-size: 0.72rem; color: var(--text-secondary); background: none; border: none; cursor: pointer; transition: color var(--transition); }
+    .btn-clear:hover { color: var(--accent-risk); }
+
+    /* ===== TOAST ===== */
+    .toast-container { position: fixed; bottom: 28px; right: 28px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+    .toast {
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 12px 18px;
+      font-size: 0.8rem; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      display: flex; align-items: center; gap: 8px;
+      animation: toast-in 0.3s ease; min-width: 200px;
+    }
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateX(24px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .toast.fade-out { animation: toast-out 0.3s ease forwards; }
+    @keyframes toast-out {
+      to { opacity: 0; transform: translateX(24px); }
+    }
+    .toast-icon { font-size: 1rem; }
+    .toast.success .toast-icon { filter: none; }
+
+    /* ===== SCANNING OVERLAY ===== */
+    .scanning-bar {
+      height: 2px; background: linear-gradient(90deg, transparent, var(--accent-safe), transparent);
+      border-radius: 1px; width: 0%; transition: none;
+      margin-top: 8px;
+    }
+    .scanning-bar.active { animation: scan-bar 1.4s ease-in-out infinite; }
+    @keyframes scan-bar {
+      0%   { width: 0%; margin-left: 0%; }
+      50%  { width: 80%; margin-left: 10%; }
+      100% { width: 0%; margin-left: 100%; }
+    }
+
+    /* ===== FOOTER ===== */
+    footer {
+      margin-top: 48px; padding-top: 20px;
+      border-top: 1px solid var(--border);
+      text-align: center; font-size: 0.72rem; color: var(--text-secondary);
+    }
+    footer strong { color: var(--accent-safe); }
+
+    /* ===== DIVIDER ===== */
+    .divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 600px) {
+      header { flex-wrap: wrap; gap: 10px; }
+      .logo-sub { display: none; }
+      .score-card { flex-direction: column; align-items: center; text-align: center; }
+    }
+
+    /* ===== COUNTER BADGE ===== */
+    .count-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 18px; height: 18px; border-radius: 50%;
+      font-size: 0.65rem; font-weight: 700;
+      background: var(--accent-info); color: #fff;
+    }
+
+    /* ===== SCAN LINES EFFECT (decorative) ===== */
+    .card::after {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent-safe), transparent);
+      opacity: 0; transition: opacity var(--transition);
+      pointer-events: none;
+    }
+    .card { position: relative; }
+    .card:hover::after { opacity: 0.6; }
+
+    /* ===== INPUT TYPE INDICATOR ===== */
+    .input-indicator {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.75rem; color: var(--text-secondary);
+    }
+    .indicator-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-secondary); transition: background var(--transition); }
+    .indicator-dot.url-type { background: var(--accent-safe); box-shadow: var(--neon-glow); }
+    .indicator-dot.email-type { background: var(--accent-med); box-shadow: var(--med-glow); }
+
+    /* Risk level labels */
+    .risk-label {
+      display: inline-block; font-size: 0.65rem; font-weight: 600;
+      letter-spacing: 1px; text-transform: uppercase; padding: 2px 8px;
+      border-radius: 4px; margin-left: 8px;
+    }
+    .risk-label.high { background: #ff3a3a22; color: var(--accent-risk); border: 1px solid #ff3a3a44; }
+    .risk-label.med  { background: #ffb34722; color: var(--accent-med);  border: 1px solid #ffb34744; }
+    .risk-label.low  { background: #00ff9d22; color: var(--accent-safe); border: 1px solid #00ff9d44; }
+  </style>
+</head>
+<body>
+  <div class="app-wrapper">
+    <!-- HEADER -->
+    <header role="banner">
+      <div class="logo-group">
+        <div class="logo-icon" aria-hidden="true">🛡️</div>
+        <div>
+          <div class="logo-text">Threat<span>Scope</span></div>
+          <div class="logo-sub">v2.1.0 · CLIENT-SIDE ENGINE</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="status-badge" aria-label="System status: online">
+          <div class="status-dot"></div>
+          ENGINE READY
+        </div>
+        <button class="theme-btn" id="themeToggle" aria-label="Toggle color theme">
+          <span id="themeIcon">☀️</span>
+          <span id="themeLabel">Light Mode</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main>
+      <div class="main-grid">
+        <!-- LEFT: INPUT -->
+        <div class="input-col">
+          <div class="card">
+            <div class="card-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+              INPUT TARGET
+            </div>
+            <div class="input-header">
+              <div class="input-indicator">
+                <div class="indicator-dot" id="inputDot"></div>
+                <span id="inputTypeLabel">Awaiting input…</span>
+              </div>
+              <div id="inputTypeBadge" class="input-type-badge" aria-live="polite">
+                📋 Paste URL or email
+              </div>
+            </div>
+            <br/>
+            <textarea
+              id="threatInput"
+              aria-label="Paste URL or email content to analyze"
+              placeholder="Paste a suspicious URL or full email content (headers + body) here…
+
+Examples:
+  http://paypa1.xyz/login
+  — or —
+  From: security@paypa1.com
+  Reply-To: attacker@evil.ru
+  Subject: Your account has been suspended!
+  Please verify now: http://secure-paypal.xyz/login"
+              spellcheck="false"
+              autocomplete="off"
+            ></textarea>
+            <div class="scanning-bar" id="scanBar"></div>
+            <br/>
+            <div class="btn-row">
+              <button class="btn-primary" id="analyzeBtn" aria-label="Analyze threat (Ctrl+Enter)">
+                <div class="spinner" id="btnSpinner"></div>
+                <span>
+                  <span class="default-text">🔍 Analyze Threat</span>
+                  <span class="scanning-text" style="display:none">⚡ Scanning…</span>
+                </span>
+              </button>
+              <button class="btn-secondary" id="clearBtn" aria-label="Clear input">
+                🗑 Clear
+              </button>
+            </div>
+            <br/>
+            <div class="shortcut-hint">
+              <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to analyze
+            </div>
+          </div>
+
+          <!-- SAMPLE INPUTS -->
+          <div class="card">
+            <div class="card-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              SAMPLE INPUTS
+            </div>
+            <div class="samples-row">
+              <button class="sample-chip danger" data-sample="email-phish" aria-label="Load phishing email sample">📧 Phishing Email</button>
+              <button class="sample-chip danger" data-sample="url-typo" aria-label="Load typosquatting URL sample">🔗 Typosquat URL</button>
+              <button class="sample-chip danger" data-sample="url-ip" aria-label="Load IP address URL sample">🕵️ IP-based URL</button>
+              <button class="sample-chip" data-sample="url-safe" aria-label="Load safe URL sample">✅ Safe URL</button>
+              <button class="sample-chip danger" data-sample="url-short" aria-label="Load URL shortener sample">🔀 URL Shortener</button>
+              <button class="sample-chip danger" data-sample="url-homograph" aria-label="Load homograph attack sample">🔡 Homograph</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: RESULTS -->
+        <div class="results-col" id="resultsCol">
+          <!-- EMPTY STATE -->
+          <div class="card" id="emptyState">
+            <div class="empty-state">
+              <div class="empty-icon">🛡️</div>
+              <p>Paste a URL or email above and click <strong>Analyze Threat</strong> to begin scanning.</p>
+              <br/>
+              <p style="font-size:0.72rem; opacity:0.6; font-family:'JetBrains Mono',monospace;">All processing happens locally in your browser. No data is sent to any server.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- HISTORY SECTION -->
+      <div class="history-section">
+        <div class="section-header">
+          <div class="card-title" style="margin-bottom:0">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            RECENT SCANS
+            <span class="count-badge" id="historyCount">0</span>
+          </div>
+          <button class="btn-clear" id="clearHistoryBtn" aria-label="Clear scan history">Clear history</button>
+        </div>
+        <div class="history-grid" id="historyGrid">
+          <div class="history-empty">No recent scans. Analyze something to get started.</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- FOOTER -->
+    <footer role="contentinfo">
+      <strong>ThreatScope</strong> — AI-powered pre-click threat intelligence. For educational &amp; security use only.<br/>
+      All analysis is performed client-side. No data leaves your browser.
+    </footer>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================
+    // CONSTANTS & DATA
+    // =========================================================
+
+    const BRANDS = [
+      'google','paypal','amazon','microsoft','apple','facebook','netflix',
+      'chase','bankofamerica','dropbox','github','linkedin','twitter',
+      'instagram','adobe','zoom','teams','outlook','verizon','att',
+      'wellsfargo','citibank','usbank','ebay','walmart','target','bestbuy',
+      'icloud','yahoo','hotmail','gmail','office365','onedrive','sharepoint'
+    ];
+
+    const SUSPICIOUS_TLDS = ['.xyz','.top','.icu','.ru','.tk','.ml','.ga','.cf',
+      '.gq','.pw','.click','.download','.stream','.loan','.win','.bid',
+      '.accountant','.science','.date','.faith','.review','.trade','.racing',
+      '.party','.ninja','.club','.work','.men','.online'];
+
+    const URL_SHORTENERS = [
+      'bit.ly','tinyurl.com','goo.gl','ow.ly','is.gd','buff.ly',
+      'short.link','t.co','rb.gy','cutt.ly','shorturl.at','bl.ink',
+      'clck.ru','adf.ly','bc.vc','shorte.st'
+    ];
+
+    const URGENT_WORDS = [
+      'suspended','verify now','within 24','account closed','unusual activity',
+      'confirm your identity','limited time','act immediately','urgent action',
+      'your account','click here','expire','login required','security alert',
+      'unauthorized','locked','restricted','validate','reactivate','compromised',
+      'credential','update required','final notice','warning','password reset'
+    ];
+
+    const HOMOGRAPH_CHARS = {
+      // Cyrillic lookalikes
+      'а':'a','е':'e','о':'o','р':'p','с':'c','х':'x','у':'y',
+      'ѕ':'s','і':'i','ј':'j','ԁ':'d','ɡ':'g',
+      // Greek
+      'ο':'o','ρ':'r','υ':'u','ν':'v',
+      // Other common confusables
+      '0':'o','1':'l','l':'1','|':'l'
+    };
+
+    const TOOLTIP_INFO = {
+      typosquat: 'Typosquatting is when attackers register domains with slight misspellings of trusted brands (e.g. "paypa1.com" instead of "paypal.com") to deceive users.',
+      tld: 'Certain top-level domains (.xyz, .top, .ru, etc.) are disproportionately used in phishing and malware campaigns due to their low registration cost.',
+      homograph: 'Homograph attacks use Unicode characters that look identical to ASCII letters (e.g., Cyrillic "а" looks like Latin "a") to create visually deceptive domains.',
+      mismatch: 'A Reply-To address different from the From address is a strong phishing indicator — replies go to attacker-controlled inboxes.',
+      urgent: 'Urgency language ("suspended", "verify now", "24 hours") is a classic social engineering tactic to bypass rational decision-making.',
+      shortener: 'URL shorteners hide the true destination, making it impossible to assess safety before clicking.',
+      subdomains: 'Excessive subdomains (e.g., secure.paypal.com.evil.xyz) are used to make malicious domains look legitimate.',
+      ipdomain: 'Legitimate services almost never use raw IP addresses in URLs. This strongly indicates phishing or malware.',
+      newdomain: 'Newly registered domains (< 30 days old) are commonly used in phishing campaigns before they get blacklisted.',
+      established: 'This domain has been registered for a long time, which is consistent with legitimate services.'
+    };
+
+    const SAMPLES = {
+      'email-phish': `From: security@paypa1.com
+Reply-To: attacker@evil-support.ru
+Subject: URGENT: Your PayPal account has been suspended!
+Date: Mon, 12 Jan 2026 08:22:01 -0500
+To: victim@example.com
+
+Dear Customer,
+
+We have detected unusual activity on your account. Your account has been suspended pending verification.
+
+You must verify now to avoid permanent account closure within 24h.
+
+Please confirm your identity by clicking the link below:
+
+http://secure-paypal.xyz/login?ref=38291
+http://bit.ly/2xH8kPq
+
+If you do not act immediately, your account will be permanently closed.
+
+Security Team
+PayPal Customer Support`,
+
+      'url-typo': `http://paypa1.xyz/login`,
+
+      'url-ip': `http://185.130.5.22/secure/login?redirect=paypal.com`,
+
+      'url-safe': `https://google.com/search?q=cybersecurity+best+practices`,
+
+      'url-short': `https://bit.ly/3xH8kPq`,
+
+      'url-homograph': `https://payраl.com/signin`
+    };
+
+    // =========================================================
+    // STATE
+    // =========================================================
+    let currentResults = null;
+    let isScanning = false;
+
+    // =========================================================
+    // THEME
+    // =========================================================
+    const themeToggle = document.getElementById('themeToggle');
+    const themeIcon   = document.getElementById('themeIcon');
+    const themeLabel  = document.getElementById('themeLabel');
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      if (theme === 'dark') {
+        themeIcon.textContent = '☀️';
+        themeLabel.textContent = 'Light Mode';
+      } else {
+        themeIcon.textContent = '🌙';
+        themeLabel.textContent = 'Dark Mode';
+      }
+      localStorage.setItem('ts-theme', theme);
+    }
+
+    function initTheme() {
+      const saved = localStorage.getItem('ts-theme') || 'dark';
+      applyTheme(saved);
+    }
+
+    themeToggle.addEventListener('click', () => {
+      const current = document.documentElement.getAttribute('data-theme');
+      applyTheme(current === 'dark' ? 'light' : 'dark');
+    });
+
+    // =========================================================
+    // INPUT AUTO-DETECTION
+    // =========================================================
+    const threatInput = document.getElementById('threatInput');
+    const inputDot    = document.getElementById('inputDot');
+    const inputTypeLabel = document.getElementById('inputTypeLabel');
+    const inputTypeBadge = document.getElementById('inputTypeBadge');
+
+    function detectInputType(text) {
+      if (!text.trim()) return 'empty';
+      const hasHeaders = /^(From:|To:|Subject:|Date:|Reply-To:|Received:)/im.test(text);
+      const isUrl = /^https?:\/\//i.test(text.trim()) && !text.includes('\n');
+      if (hasHeaders) return 'email';
+      if (isUrl) return 'url';
+      if (text.includes('@') && text.includes('\n')) return 'email';
+      return 'url';
+    }
+
+    threatInput.addEventListener('input', () => {
+      const type = detectInputType(threatInput.value);
+      inputDot.className = 'indicator-dot';
+      if (type === 'url') {
+        inputDot.classList.add('url-type');
+        inputTypeLabel.textContent = 'URL detected';
+        inputTypeBadge.className = 'input-type-badge url';
+        inputTypeBadge.textContent = '🔗 URL Input';
+      } else if (type === 'email') {
+        inputDot.classList.add('email-type');
+        inputTypeLabel.textContent = 'Email detected';
+        inputTypeBadge.className = 'input-type-badge email';
+        inputTypeBadge.textContent = '📧 Email Input';
+      } else {
+        inputTypeLabel.textContent = 'Awaiting input…';
+        inputTypeBadge.className = 'input-type-badge';
+        inputTypeBadge.textContent = '📋 Paste URL or email';
+      }
+    });
+
+    // =========================================================
+    // URL EXTRACTION
+    // =========================================================
+    function extractURLs(text) {
+      const urlPattern = /https?:\/\/[^\s<>"')\]]+/gi;
+      const found = [];
+      let match;
+      while ((match = urlPattern.exec(text)) !== null) {
+        let url = match[0].replace(/[.,;:!?]+$/, ''); // strip trailing punctuation
+        found.push(url);
+      }
+      // Deduplicate
+      return [...new Set(found)];
+    }
+
+    // =========================================================
+    // EMAIL HEADER PARSING
+    // =========================================================
+    function parseEmailHeaders(text) {
+      const from    = (text.match(/^From:\s*(.+)$/im) || [])[1] || '';
+      const replyTo = (text.match(/^Reply-To:\s*(.+)$/im) || [])[1] || '';
+      const subject = (text.match(/^Subject:\s*(.+)$/im) || [])[1] || '';
+      const to      = (text.match(/^To:\s*(.+)$/im) || [])[1] || '';
+
+      function extractEmailAddr(str) {
+        const m = str.match(/<([^>]+)>/) || str.match(/[\w.+-]+@[\w.-]+\.\w+/);
+        return m ? m[1] || m[0] : str.trim();
+      }
+
+      function extractDomain(email) {
+        const parts = email.split('@');
+        return parts.length > 1 ? parts[1].trim().toLowerCase() : '';
+      }
+
+      const fromAddr    = extractEmailAddr(from);
+      const replyAddr   = extractEmailAddr(replyTo);
+      const fromDomain  = extractDomain(fromAddr);
+      const replyDomain = extractDomain(replyAddr);
+
+      const hasMismatch = replyTo.trim().length > 0 &&
+        fromDomain && replyDomain &&
+        fromDomain !== replyDomain;
+
+      return { from: fromAddr, replyTo: replyAddr, subject, to, fromDomain, replyDomain, hasMismatch };
+    }
+
+    // =========================================================
+    // DOMAIN UTILITIES
+    // =========================================================
+    const PUBLIC_SUFFIXES = new Set([
+      'com','net','org','edu','gov','mil','io','co','uk','us','ca','au','de',
+      'fr','jp','cn','ru','br','in','mx','nl','it','es','pl','pt','se','no',
+      'dk','fi','be','ch','at','nz','za','sg','hk','tw','kr','ar','cl','co.uk',
+      'com.au','com.br','net.au','org.au','co.nz','com.sg','me','app','dev',
+      'tech','ai','cloud','xyz','top','icu','tk','ml','ga','cf','gq','pw',
+      'click','download','stream','loan','win','bid','online','club','ninja',
+      'work','men','ru','date','faith','review','trade','racing','party',
+      'accountant','science'
+    ]);
+
+    function getRegisteredDomain(hostname) {
+      // Remove port if present
+      hostname = hostname.split(':')[0].toLowerCase();
+      // Handle IP addresses
+      if (/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) return hostname;
+      const parts = hostname.split('.');
+      if (parts.length < 2) return hostname;
+      // Try 2-part TLD (e.g. co.uk)
+      if (parts.length >= 3) {
+        const twopart = parts.slice(-2).join('.');
+        if (PUBLIC_SUFFIXES.has(twopart)) {
+          return parts.slice(-3).join('.');
+        }
+      }
+      return parts.slice(-2).join('.');
+    }
+
+    function getSubdomainCount(hostname) {
+      hostname = hostname.split(':')[0].toLowerCase();
+      if (/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) return 0;
+      const registered = getRegisteredDomain(hostname);
+      const regParts   = registered.split('.');
+      const allParts   = hostname.split('.');
+      return Math.max(0, allParts.length - regParts.length);
+    }
+
+    function getTLD(hostname) {
+      hostname = hostname.split(':')[0].toLowerCase().replace(/\/$/, '');
+      const parts = hostname.split('.');
+      if (parts.length < 2) return '';
+      // Check for 2-part TLD
+      const twopart = '.' + parts.slice(-2).join('.');
+      if (SUSPICIOUS_TLDS.includes(twopart)) return twopart;
+      return '.' + parts[parts.length - 1];
+    }
+
+    // =========================================================
+    // TYPOSQUATTING DETECTION
+    // =========================================================
+    function levenshtein(a, b) {
+      const m = a.length, n = b.length;
+      const dp = Array.from({length: m+1}, (_, i) => Array.from({length: n+1}, (_, j) => i === 0 ? j : j === 0 ? i : 0));
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          dp[i][j] = a[i-1] === b[j-1] ? dp[i-1][j-1] : 1 + Math.min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1]);
+        }
+      }
+      return dp[m][n];
+    }
+
+    function detectTyposquat(registeredDomain) {
+      // Remove TLD
+      const domainParts = registeredDomain.split('.');
+      const domainName  = domainParts.slice(0, -1).join('');
+
+      let bestMatch = null;
+      let bestDist  = Infinity;
+
+      for (const brand of BRANDS) {
+        // Exact match = legitimate
+        if (domainName === brand) return null;
+        const dist = levenshtein(domainName, brand);
+        const threshold = Math.max(1, Math.floor(brand.length * 0.3));
+        if (dist > 0 && dist <= threshold && dist < bestDist) {
+          bestDist  = dist;
+          bestMatch = brand;
+        }
+        // Check if brand name is contained with extra chars
+        if (domainName.includes(brand) && domainName !== brand) {
+          // Brand contained in domain (e.g. secure-paypal, paypal-login)
+          if (!bestMatch || dist < bestDist) {
+            bestMatch = brand;
+            bestDist  = dist;
+          }
+        }
+      }
+      return bestMatch ? { brand: bestMatch, distance: bestDist } : null;
+    }
+
+    // =========================================================
+    // HOMOGRAPH DETECTION
+    // =========================================================
+    function detectHomograph(hostname) {
+      // Check for non-ASCII characters in hostname
+      const nonAscii = /[^\x00-\x7F]/.test(hostname);
+      if (nonAscii) {
+        // Find which characters are suspicious
+        const suspicious = [];
+        for (const ch of hostname) {
+          if (ch.charCodeAt(0) > 127 && HOMOGRAPH_CHARS[ch]) {
+            suspicious.push({ char: ch, lookalike: HOMOGRAPH_CHARS[ch] });
+          } else if (ch.charCodeAt(0) > 127) {
+            suspicious.push({ char: ch, lookalike: '?' });
+          }
+        }
+        return suspicious.length > 0 ? suspicious : [{ char: '?', lookalike: '?' }];
+      }
+      return null;
+    }
+
+    // =========================================================
+    // MOCK DOMAIN AGE
+    // =========================================================
+    function mockDomainAge(hostname) {
+      const h = hostname.toLowerCase();
+      // Known phishing patterns
+      if (/paypa1|pay-pal|secure-|verify-|login-|account-secure|update-/.test(h)) {
+        return { days: Math.floor(Math.random() * 5) + 1, simulated: true };
+      }
+      // Known legitimate patterns
+      if (/^(google|microsoft|apple|amazon|facebook|github|linkedin|twitter|instagram)\./.test(h)) {
+        return { days: 3000 + Math.floor(Math.random() * 2000), simulated: true };
+      }
+      // Suspicious TLDs tend to be newer
+      if (SUSPICIOUS_TLDS.some(t => h.endsWith(t.replace('.',''))) || h.endsWith('.xyz') || h.endsWith('.top')) {
+        return { days: Math.floor(Math.random() * 40) + 2, simulated: true };
+      }
+      // Everything else random
+      return { days: Math.floor(Math.random() * 490) + 10, simulated: true };
+    }
+
+    // =========================================================
+    // URGENT PHRASE DETECTION
+    // =========================================================
+    function detectUrgentPhrases(text) {
+      const lower = text.toLowerCase();
+      return URGENT_WORDS.filter(w => lower.includes(w.toLowerCase()));
+    }
+
+    // =========================================================
+    // MAIN ANALYSIS ENGINE
+    // =========================================================
+    function analyzeURL(url, emailText) {
+      const warnings = [];
+      let score = 0;
+
+      let hostname = '';
+      try {
+        hostname = new URL(url).hostname;
+      } catch(e) {
+        return { url, score: 0, warnings: [{ icon:'⚠️', text:'Could not parse URL', tip:'invalid' }] };
+      }
+
+      const registeredDomain = getRegisteredDomain(hostname);
+      const tld = getTLD(hostname);
+      const subdomainCount = getSubdomainCount(hostname);
+
+      // --- 1. IP ADDRESS AS DOMAIN ---
+      if (/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) {
+        score += 25;
+        warnings.push({
+          icon: '🔴', text: `IP address used as domain: ${hostname}`,
+          tip: TOOLTIP_INFO.ipdomain, category: 'ipdomain'
+        });
+      }
+
+      // --- 2. SUSPICIOUS TLD ---
+      const isSuspiciousTLD = SUSPICIOUS_TLDS.some(t => hostname.toLowerCase().endsWith(t.slice(1)));
+      if (isSuspiciousTLD && !/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) {
+        score += 20;
+        warnings.push({
+          icon: '🟠', text: `Suspicious top-level domain: ${tld}`,
+          tip: TOOLTIP_INFO.tld, category: 'tld'
+        });
+      }
+
+      // --- 3. TYPOSQUATTING ---
+      if (!/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) {
+        const typo = detectTyposquat(registeredDomain);
+        if (typo) {
+          score += 25;
+          warnings.push({
+            icon: '🎭', text: `Typosquatting detected — mimics "${typo.brand}" (edit distance: ${typo.distance})`,
+            tip: TOOLTIP_INFO.typosquat, category: 'typosquat'
+          });
+        }
+      }
+
+      // --- 4. HOMOGRAPH ---
+      const homo = detectHomograph(hostname);
+      if (homo) {
+        score += 30;
+        const chars = homo.slice(0,3).map(h => `'${h.char}'→'${h.lookalike}'`).join(', ');
+        warnings.push({
+          icon: '🔠', text: `Homograph attack — Unicode lookalikes detected: ${chars}`,
+          tip: TOOLTIP_INFO.homograph, category: 'homograph'
+        });
+      }
+
+      // --- 5. URL SHORTENER ---
+      const isShortener = URL_SHORTENERS.some(s => hostname.toLowerCase() === s || hostname.toLowerCase().endsWith('.' + s));
+      if (isShortener) {
+        score += 5;
+        warnings.push({
+          icon: '🔀', text: `URL shortener detected (${hostname}) — true destination hidden`,
+          tip: TOOLTIP_INFO.shortener, category: 'shortener'
+        });
+      }
+
+      // --- 6. EXCESSIVE SUBDOMAINS ---
+      if (subdomainCount > 3) {
+        score += 10;
+        warnings.push({
+          icon: '🧩', text: `Excessive subdomains (${subdomainCount} levels) — common in phishing`,
+          tip: TOOLTIP_INFO.subdomains, category: 'subdomains'
+        });
+      }
+
+      // --- 7. DOMAIN AGE (simulated) ---
+      if (!/^\d+\.\d+\.\d+\.\d+$/.test(hostname) && !isShortener) {
+        const age = mockDomainAge(hostname);
+        if (age.days < 30) {
+          score += 20;
+          warnings.push({
+            icon: '🆕', text: `New domain — registered ~${age.days} day${age.days !== 1 ? 's' : ''} ago (simulated)`,
+            tip: TOOLTIP_INFO.newdomain, category: 'newdomain'
+          });
+        } else if (age.days > 1000) {
+          warnings.push({
+            icon: '✅', text: `Established domain — registered ~${Math.round(age.days/365)} years ago (simulated)`,
+            tip: TOOLTIP_INFO.established, category: 'established'
+          });
+        }
+      }
+
+      // Cap at 100
+      score = Math.min(100, score);
+
+      return { url, hostname, registeredDomain, score, warnings };
+    }
+
+    function analyzeInput(text) {
+      const inputType = detectInputType(text);
+      const urls = extractURLs(text);
+      const urgentPhrases = detectUrgentPhrases(text);
+      let emailHeaders = null;
+      let mismatch = false;
+
+      if (inputType === 'email') {
+        emailHeaders = parseEmailHeaders(text);
+        mismatch = emailHeaders.hasMismatch;
+      }
+
+      // Analyze each URL
+      const urlResults = urls.map(url => analyzeURL(url, text));
+
+      // Add urgent phrase warnings to all URLs (global)
+      if (urgentPhrases.length > 0) {
+        urlResults.forEach(r => {
+          r.score = Math.min(100, r.score + 10);
+          r.warnings.push({
+            icon: '⚡', text: `Urgent language: "${urgentPhrases.slice(0,3).join('", "')}"`,
+            tip: TOOLTIP_INFO.urgent, category: 'urgent'
+          });
+        });
+      }
+
+      // Add mismatch to all URLs
+      if (mismatch) {
+        urlResults.forEach(r => {
+          r.score = Math.min(100, r.score + 15);
+          r.warnings.push({
+            icon: '⚠️', text: `Sender mismatch — From: ${emailHeaders.fromDomain} → Reply-To: ${emailHeaders.replyDomain}`,
+            tip: TOOLTIP_INFO.mismatch, category: 'mismatch'
+          });
+        });
+      }
+
+      // Aggregate score: max of all URL scores, boosted by count
+      let aggregateScore = 0;
+      if (urlResults.length > 0) {
+        aggregateScore = Math.max(...urlResults.map(r => r.score));
+        if (urlResults.length > 1) {
+          aggregateScore = Math.min(100, aggregateScore + Math.floor(urlResults.length * 2));
+        }
+      } else {
+        // Email with no URLs but suspicious content
+        if (urgentPhrases.length > 0) aggregateScore += 10;
+        if (mismatch) aggregateScore += 15;
+      }
+
+      return {
+        inputType,
+        urls,
+        urlResults,
+        emailHeaders,
+        urgentPhrases,
+        mismatch,
+        aggregateScore,
+        timestamp: new Date()
+      };
+    }
+
+    // =========================================================
+    // RISK LEVEL HELPER
+    // =========================================================
+    function riskLevel(score) {
+      if (score >= 60) return 'high';
+      if (score >= 30) return 'med';
+      return 'low';
+    }
+
+    function riskColor(score) {
+      if (score >= 60) return 'var(--accent-risk)';
+      if (score >= 30) return 'var(--accent-med)';
+      return 'var(--accent-safe)';
+    }
+
+    function riskVerdict(score) {
+      if (score >= 80) return { emoji:'🚨', text:'Critical Threat', desc:'High-confidence phishing/malware. Do not interact.' };
+      if (score >= 60) return { emoji:'🔴', text:'High Risk',       desc:'Strong indicators of malicious intent detected.' };
+      if (score >= 40) return { emoji:'🟠', text:'Suspicious',      desc:'Multiple risk factors found. Proceed with caution.' };
+      if (score >= 20) return { emoji:'🟡', text:'Low Risk',        desc:'Minor flags detected. Likely safe but verify.' };
+      return                  { emoji:'🟢', text:'Likely Safe',     desc:'No significant threats detected.' };
+    }
+
+    // =========================================================
+    // SCORE RING SVG
+    // =========================================================
+    function buildScoreRing(score) {
+      const radius = 52;
+      const circ   = 2 * Math.PI * radius;
+      const offset = circ - (score / 100) * circ;
+      const color  = riskColor(score);
+
+      return `
+        <div class="score-ring-wrap" aria-label="Risk score ${score} out of 100">
+          <svg width="130" height="130" viewBox="0 0 130 130">
+            <circle class="ring-track" cx="65" cy="65" r="${radius}"/>
+            <circle class="ring-fill" cx="65" cy="65" r="${radius}"
+              stroke="${color}"
+              stroke-dasharray="${circ}"
+              stroke-dashoffset="${circ}"
+              id="ringFill"
+            />
+          </svg>
+          <div class="score-label">
+            <div class="score-num" style="color:${color}" id="scoreNum">0</div>
+            <div class="score-max">/100</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // RENDER RESULTS
+    // =========================================================
+    function renderResults(analysis) {
+      const rc = document.getElementById('resultsCol');
+      rc.innerHTML = '';
+
+      const v = riskVerdict(analysis.aggregateScore);
+      const level = riskLevel(analysis.aggregateScore);
+
+      // ---- SCORE CARD ----
+      const scoreCard = document.createElement('div');
+      scoreCard.className = 'card';
+      scoreCard.innerHTML = `
+        <div class="card-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          THREAT ASSESSMENT
+        </div>
+        <div class="score-card">
+          ${buildScoreRing(analysis.aggregateScore)}
+          <div class="score-meta">
+            <div class="score-verdict" style="color:${riskColor(analysis.aggregateScore)}">
+              ${v.emoji} ${v.text}
+              <span class="risk-label ${level}">${level.toUpperCase()}</span>
+            </div>
+            <div class="score-desc">${v.desc}</div>
+            <div class="urls-found-badge">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              ${analysis.urls.length} URL${analysis.urls.length !== 1 ? 's' : ''} found &nbsp;·&nbsp;
+              ${analysis.inputType === 'email' ? '📧 Email input' : '🔗 URL input'}
+              &nbsp;·&nbsp;
+              ${analysis.timestamp.toLocaleTimeString()}
+            </div>
+          </div>
+        </div>
+      `;
+      rc.appendChild(scoreCard);
+
+      // Animate ring
+      requestAnimationFrame(() => {
+        const ringFill = document.getElementById('ringFill');
+        const scoreNum = document.getElementById('scoreNum');
+        if (ringFill) {
+          const radius = 52;
+          const circ   = 2 * Math.PI * radius;
+          const offset = circ - (analysis.aggregateScore / 100) * circ;
+          ringFill.style.strokeDashoffset = offset;
+        }
+        if (scoreNum) {
+          let n = 0;
+          const target = analysis.aggregateScore;
+          const step = () => {
+            if (n < target) {
+              n = Math.min(target, n + Math.ceil((target - n) / 8) + 1);
+              scoreNum.textContent = n;
+              requestAnimationFrame(step);
+            }
+          };
+          step();
+        }
+      });
+
+      // ---- EMAIL HEADER ANALYSIS ----
+      if (analysis.emailHeaders) {
+        const eh = analysis.emailHeaders;
+        const headerCard = document.createElement('div');
+        headerCard.className = 'card';
+        headerCard.innerHTML = `
+          <div class="card-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            EMAIL HEADER ANALYSIS
+          </div>
+          <div class="header-analysis">
+            ${eh.from    ? `<div class="header-row"><span class="header-label">From:</span><span class="header-value">${escHtml(eh.from)}</span></div>` : ''}
+            ${eh.replyTo ? `<div class="header-row"><span class="header-label">Reply-To:</span><span class="header-value">${escHtml(eh.replyTo)}</span></div>` : ''}
+            ${eh.to      ? `<div class="header-row"><span class="header-label">To:</span><span class="header-value">${escHtml(eh.to)}</span></div>` : ''}
+            ${eh.subject ? `<div class="header-row"><span class="header-label">Subject:</span><span class="header-value">${escHtml(eh.subject)}</span></div>` : ''}
+            ${eh.hasMismatch ? `<div class="mismatch-flag">⚠️ Reply-To mismatch — replies go to ${escHtml(eh.replyDomain)}</div>` : ''}
+            ${analysis.urgentPhrases.length > 0 ? `<div class="mismatch-flag" style="color:var(--accent-med);background:#ffb34714;border-color:#ffb34744;margin-top:6px;">⚡ Urgent language detected: "${escHtml(analysis.urgentPhrases.slice(0,3).join('", "'))}"</div>` : ''}
+          </div>
+        `;
+        rc.appendChild(headerCard);
+      }
+
+      // ---- URL RESULTS ----
+      if (analysis.urlResults.length > 0) {
+        const urlCard = document.createElement('div');
+        urlCard.className = 'card';
+        urlCard.innerHTML = `
+          <div class="card-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            URL ANALYSIS
+            <span class="count-badge">${analysis.urlResults.length}</span>
+          </div>
+          <div class="url-results-list" id="urlResultsList"></div>
+        `;
+        rc.appendChild(urlCard);
+
+        const list = urlCard.querySelector('#urlResultsList');
+        analysis.urlResults.forEach(result => {
+          const level = riskLevel(result.score);
+          const item = document.createElement('div');
+          item.className = `url-result-item risk-${level}`;
+          item.setAttribute('role', 'article');
+
+          const scoreClass = level;
+          const warningsHTML = result.warnings.length > 0
+            ? `<ul class="warnings-list" aria-label="Warnings for this URL">
+                ${result.warnings.map(w => `
+                  <li class="warning-item">
+                    <span class="w-icon" aria-hidden="true">${w.icon}</span>
+                    <span class="w-text">${escHtml(w.text)}</span>
+                    <div class="tooltip-wrap">
+                      <button class="tooltip-btn" aria-label="More info about this warning" tabindex="0">?</button>
+                      <div class="tooltip-box" role="tooltip">${escHtml(w.tip)}</div>
+                    </div>
+                  </li>
+                `).join('')}
+              </ul>`
+            : `<div style="font-size:0.75rem; color:var(--accent-safe); margin-top:4px;">✅ No warnings detected</div>`;
+
+          item.innerHTML = `
+            <div class="url-row">
+              <div class="url-text" title="${escHtml(result.url)}">${escHtml(truncate(result.url, 60))}</div>
+              <div class="mini-score ${scoreClass}" aria-label="Score: ${result.score}">${result.score}</div>
+            </div>
+            ${warningsHTML}
+          `;
+          list.appendChild(item);
+        });
+      } else if (analysis.urls.length === 0) {
+        const noUrlCard = document.createElement('div');
+        noUrlCard.className = 'card';
+        noUrlCard.innerHTML = `
+          <div style="text-align:center; padding:20px; color:var(--text-secondary); font-size:0.82rem;">
+            <div style="font-size:2rem; margin-bottom:8px;">🔍</div>
+            No URLs found in input. 
+            ${analysis.urgentPhrases.length > 0 || analysis.mismatch ? 'However, suspicious patterns were detected in the content.' : 'Paste a URL or email containing links to analyze.'}
+          </div>
+        `;
+        rc.appendChild(noUrlCard);
+      }
+
+      // ---- ACTION BUTTONS ----
+      const actCard = document.createElement('div');
+      actCard.className = 'card';
+      actCard.innerHTML = `
+        <div class="card-title">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          EXPORT
+        </div>
+        <div class="action-row">
+          <button class="btn-action copy" id="copyReportBtn" aria-label="Copy report to clipboard">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span class="default-text">Copy Report</span>
+            <span class="copied-text">✅ Copied!</span>
+          </button>
+          <button class="btn-action csv" id="exportCSVBtn" aria-label="Export results as CSV">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+            Export CSV
+          </button>
+        </div>
+      `;
+      rc.appendChild(actCard);
+
+      // Wire export buttons
+      actCard.querySelector('#copyReportBtn').addEventListener('click', () => copyReport(analysis, actCard.querySelector('#copyReportBtn')));
+      actCard.querySelector('#exportCSVBtn').addEventListener('click', () => exportCSV(analysis));
+    }
+
+    // =========================================================
+    // REPORT GENERATION
+    // =========================================================
+    function buildReportText(analysis) {
+      const v = riskVerdict(analysis.aggregateScore);
+      const lines = [
+        '╔══════════════════════════════════════════╗',
+        '║         THREATSCOPE ANALYSIS REPORT      ║',
+        '╚══════════════════════════════════════════╝',
+        '',
+        `Generated: ${analysis.timestamp.toLocaleString()}`,
+        `Input Type: ${analysis.inputType === 'email' ? 'Email' : 'URL'}`,
+        `Aggregate Risk Score: ${analysis.aggregateScore}/100`,
+        `Verdict: ${v.text}`,
+        `Assessment: ${v.desc}`,
+        '',
+        '─────────────────────────────────────────',
+        'URL ANALYSIS',
+        '─────────────────────────────────────────',
+      ];
+
+      if (analysis.urlResults.length === 0) {
+        lines.push('No URLs detected in input.');
+      } else {
+        analysis.urlResults.forEach((r, i) => {
+          lines.push('');
+          lines.push(`[URL ${i+1}] ${r.url}`);
+          lines.push(`Risk Score: ${r.score}/100 (${riskLevel(r.score).toUpperCase()})`);
+          if (r.warnings.length === 0) {
+            lines.push('  ✓ No warnings detected');
+          } else {
+            r.warnings.forEach(w => lines.push(`  ${w.icon} ${w.text}`));
+          }
+        });
+      }
+
+      if (analysis.emailHeaders) {
+        const eh = analysis.emailHeaders;
+        lines.push('');
+        lines.push('─────────────────────────────────────────');
+        lines.push('EMAIL HEADER ANALYSIS');
+        lines.push('─────────────────────────────────────────');
+        if (eh.from)    lines.push(`From:     ${eh.from}`);
+        if (eh.replyTo) lines.push(`Reply-To: ${eh.replyTo}`);
+        if (eh.subject) lines.push(`Subject:  ${eh.subject}`);
+        if (eh.hasMismatch) lines.push(`⚠️  MISMATCH: Sender domain (${eh.fromDomain}) ≠ Reply-To domain (${eh.replyDomain})`);
+      }
+
+      if (analysis.urgentPhrases.length > 0) {
+        lines.push('');
+        lines.push('─────────────────────────────────────────');
+        lines.push('URGENT LANGUAGE DETECTED');
+        lines.push('─────────────────────────────────────────');
+        analysis.urgentPhrases.forEach(p => lines.push(`  ⚡ "${p}"`));
+      }
+
+      lines.push('');
+      lines.push('─────────────────────────────────────────');
+      lines.push('ThreatScope — Educational & Security Use Only');
+      lines.push('All analysis performed client-side.');
+      lines.push('─────────────────────────────────────────');
+
+      return lines.join('\n');
+    }
+
+    function copyReport(analysis, btn) {
+      const text = buildReportText(analysis);
+      navigator.clipboard.writeText(text).then(() => {
+        btn.classList.add('copied');
+        showToast('📋 Report copied to clipboard!', 'success');
+        setTimeout(() => btn.classList.remove('copied'), 2500);
+      }).catch(() => {
+        // Fallback
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        btn.classList.add('copied');
+        showToast('📋 Report copied!', 'success');
+        setTimeout(() => btn.classList.remove('copied'), 2500);
+      });
+    }
+
+    function exportCSV(analysis) {
+      const rows = [['Timestamp','Input Type','Aggregate Score','Verdict','URL','URL Score','Top Warning']];
+      const v = riskVerdict(analysis.aggregateScore);
+      const ts = analysis.timestamp.toISOString();
+
+      if (analysis.urlResults.length === 0) {
+        rows.push([ts, analysis.inputType, analysis.aggregateScore, v.text, 'N/A', 'N/A', analysis.urgentPhrases[0] || '']);
+      } else {
+        analysis.urlResults.forEach(r => {
+          const topWarn = r.warnings[0] ? r.warnings[0].text : '';
+          rows.push([ts, analysis.inputType, analysis.aggregateScore, v.text, r.url, r.score, topWarn]);
+        });
+      }
+
+      const csv = rows.map(row => row.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `threatscope-${Date.now()}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('📄 CSV exported!', 'success');
+    }
+
+    // =========================================================
+    // HISTORY
+    // =========================================================
+    function loadHistory() {
+      try { return JSON.parse(localStorage.getItem('ts-history') || '[]'); }
+      catch(e) { return []; }
+    }
+
+    function saveHistory(entry) {
+      let history = loadHistory();
+      history.unshift(entry);
+      history = history.slice(0, 5);
+      localStorage.setItem('ts-history', JSON.stringify(history));
+    }
+
+    function renderHistory() {
+      const grid = document.getElementById('historyGrid');
+      const count = document.getElementById('historyCount');
+      const history = loadHistory();
+      count.textContent = history.length;
+
+      if (history.length === 0) {
+        grid.innerHTML = '<div class="history-empty">No recent scans. Analyze something to get started.</div>';
+        return;
+      }
+
+      grid.innerHTML = '';
+      history.forEach((item, idx) => {
+        const level = riskLevel(item.score);
+        const div = document.createElement('div');
+        div.className = `history-item h-${level}`;
+        div.setAttribute('role', 'button');
+        div.setAttribute('tabindex', '0');
+        div.setAttribute('aria-label', `Reload scan: ${item.preview}, score ${item.score}`);
+        div.innerHTML = `
+          <div class="h-preview" title="${escHtml(item.preview)}">${escHtml(truncate(item.preview, 36))}</div>
+          <div class="h-meta">
+            <div class="h-score ${level}">${item.score}/100</div>
+            <div class="h-time">${formatRelTime(new Date(item.timestamp))}</div>
+          </div>
+        `;
+        div.addEventListener('click', () => {
+          threatInput.value = item.input;
+          threatInput.dispatchEvent(new Event('input'));
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          showToast('📂 Loaded from history', 'success');
+        });
+        div.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') div.click(); });
+        grid.appendChild(div);
+      });
+    }
+
+    function formatRelTime(date) {
+      const diff = Date.now() - date.getTime();
+      const m = Math.floor(diff / 60000);
+      if (m < 1) return 'just now';
+      if (m < 60) return `${m}m ago`;
+      const h = Math.floor(m / 60);
+      if (h < 24) return `${h}h ago`;
+      return `${Math.floor(h/24)}d ago`;
+    }
+
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+      localStorage.removeItem('ts-history');
+      renderHistory();
+      showToast('🗑 History cleared', 'success');
+    });
+
+    // =========================================================
+    // TOAST
+    // =========================================================
+    function showToast(message, type='success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.innerHTML = `<span class="toast-icon">${type === 'success' ? '✅' : '❌'}</span> ${escHtml(message)}`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('fade-out');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    // =========================================================
+    // MAIN ANALYZE FLOW
+    // =========================================================
+    async function runAnalysis() {
+      if (isScanning) return;
+      const text = threatInput.value.trim();
+      if (!text) {
+        showToast('⚠️ Please paste a URL or email first', 'error');
+        threatInput.focus();
+        return;
+      }
+
+      isScanning = true;
+      const btn = document.getElementById('analyzeBtn');
+      const spinner = document.getElementById('btnSpinner');
+      const scanBar = document.getElementById('scanBar');
+      const defaultText = btn.querySelector('.default-text');
+      const scanningText = btn.querySelector('.scanning-text');
+
+      // UI: scanning state
+      btn.disabled = true;
+      btn.classList.add('scan-pulse');
+      spinner.style.display = 'block';
+      defaultText.style.display = 'none';
+      scanningText.style.display = 'inline';
+      scanBar.classList.add('active');
+
+      // Simulate async delay for effect
+      await new Promise(r => setTimeout(r, 900 + Math.random() * 600));
+
+      const analysis = analyzeInput(text);
+      currentResults = analysis;
+
+      // Render
+      renderResults(analysis);
+
+      // Save to history
+      const preview = analysis.urls[0] || (analysis.emailHeaders?.from ? `Email from ${analysis.emailHeaders.from}` : text.slice(0, 50));
+      saveHistory({
+        preview,
+        score: analysis.aggregateScore,
+        timestamp: analysis.timestamp.toISOString(),
+        input: text
+      });
+      renderHistory();
+
+      // Reset UI
+      isScanning = false;
+      btn.disabled = false;
+      btn.classList.remove('scan-pulse');
+      spinner.style.display = 'none';
+      defaultText.style.display = 'inline';
+      scanningText.style.display = 'none';
+      scanBar.classList.remove('active');
+
+      // Scroll to results on mobile
+      if (window.innerWidth <= 820) {
+        document.getElementById('resultsCol').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    // =========================================================
+    // EVENT LISTENERS
+    // =========================================================
+    document.getElementById('analyzeBtn').addEventListener('click', runAnalysis);
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      threatInput.value = '';
+      threatInput.dispatchEvent(new Event('input'));
+      document.getElementById('resultsCol').innerHTML = `
+        <div class="card" id="emptyState">
+          <div class="empty-state">
+            <div class="empty-icon">🛡️</div>
+            <p>Paste a URL or email above and click <strong>Analyze Threat</strong> to begin scanning.</p>
+            <br/>
+            <p style="font-size:0.72rem; opacity:0.6; font-family:'JetBrains Mono',monospace;">All processing happens locally in your browser. No data is sent to any server.</p>
+          </div>
+        </div>
+      `;
+      currentResults = null;
+    });
+
+    // Keyboard shortcut
+    document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        runAnalysis();
+      }
+    });
+
+    // Sample chips
+    document.querySelectorAll('[data-sample]').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const key = chip.dataset.sample;
+        if (SAMPLES[key]) {
+          threatInput.value = SAMPLES[key];
+          threatInput.dispatchEvent(new Event('input'));
+          threatInput.focus();
+          showToast(`📋 Sample loaded: ${chip.textContent.trim()}`, 'success');
+        }
+      });
+    });
+
+    // =========================================================
+    // UTILITIES
+    // =========================================================
+    function escHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function truncate(str, n) {
+      return str.length > n ? str.slice(0, n) + '…' : str;
+    }
+
+    // =========================================================
+    // INIT
+    // =========================================================
+    function init() {
+      initTheme();
+      renderHistory();
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>
